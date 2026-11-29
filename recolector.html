@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'">
+  <title>Ruta Circular · Reciclador</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <style>
+    :root { --g:#1F6B3A; --g2:#4EA264; --g3:#e8f5ec; --text:#1a2e22; --muted:#6b7c72; --border:#e5ede8; --bg:#f7faf8; --radius:20px; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    button { font-family:inherit; cursor:pointer; border:none; }
+    header { background:#fff; border-bottom:1px solid var(--border); padding:12px 16px; display:flex; align-items:center; gap:10px; position:sticky; top:0; z-index:20; }
+    header .logo { font-weight:800; color:var(--g); flex:1; }
+    header a { color:var(--muted); font-size:.8rem; }
+    .wrap { max-width:560px; margin:0 auto; padding:16px 16px 40px; }
+    h1 { font-size:1.4rem; margin-bottom:4px; }
+    .sub { color:var(--muted); font-size:.88rem; margin-bottom:14px; }
+    .btn { background:var(--g); color:#fff; border-radius:99px; padding:12px 20px; font-weight:700; font-size:.92rem; }
+    .btn.out { background:#fff; color:var(--g); border:1.5px solid var(--g); }
+    .btn.red { background:#fff; color:#c0392b; border:1.5px solid #f5c6cb; }
+    .btn:disabled { opacity:.5; }
+    .card { background:#fff; border:1px solid var(--border); border-radius:18px; padding:16px; margin-bottom:12px; box-shadow:0 4px 20px rgba(0,80,50,.06); }
+    .center { text-align:center; padding:40px 10px; }
+    input { width:100%; padding:12px 14px; border:1.5px solid var(--border); border-radius:12px; font-size:.95rem; margin-bottom:8px; font-family:inherit; }
+    .tabs { display:flex; background:var(--g3); border-radius:99px; padding:4px; margin-bottom:14px; }
+    .tabs button { flex:1; padding:9px; border-radius:99px; background:none; font-weight:700; font-size:.85rem; color:var(--g); }
+    .tabs button.on { background:var(--g); color:#fff; }
+    .status-row { display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--border); border-radius:16px; padding:12px 14px; margin-bottom:14px; }
+    .dot { width:12px; height:12px; border-radius:50%; background:#bbb; }
+    .dot.on { background:#22c55e; box-shadow:0 0 0 4px rgba(34,197,94,.25); }
+    .sw { margin-left:auto; width:46px; height:26px; border-radius:99px; background:#ccc; position:relative; }
+    .sw::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:.2s; }
+    .sw.on { background:var(--g); } .sw.on::after { left:23px; }
+    .req { border-left:5px solid var(--g2); }
+    .req.prio { border-left-color:#f5b700; background:#fffdf3; }
+    .req.new { animation: pop .6s ease 3; }
+    @keyframes pop { 0%,100% { transform:scale(1); } 50% { transform:scale(1.025); box-shadow:0 0 0 6px rgba(78,162,100,.25); } }
+    .req .top { display:flex; justify-content:space-between; gap:8px; align-items:flex-start; }
+    .req .t { font-weight:800; }
+    .req .m { font-size:.82rem; color:var(--muted); margin-top:2px; }
+    .tag { display:inline-block; font-size:.68rem; font-weight:800; padding:2px 9px; border-radius:99px; background:#ffd54a; color:#4a3b00; }
+    .pts { font-weight:800; color:var(--g); font-size:1.05rem; white-space:nowrap; }
+    .acts { display:flex; gap:8px; margin-top:12px; }
+    .acts .btn { flex:1; padding:11px; }
+    .mini { height:130px; border-radius:12px; margin-top:10px; z-index:1; }
+    .alert { position:fixed; top:64px; left:50%; transform:translateX(-50%) translateY(-120px); background:#1F6B3A; color:#fff; padding:14px 22px; border-radius:16px; font-weight:700; z-index:100; transition:.4s; box-shadow:0 8px 30px rgba(0,0,0,.3); max-width:92vw; text-align:center; }
+    .alert.show { transform:translateX(-50%) translateY(0); }
+    .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1a2e22; color:#fff; padding:11px 20px; border-radius:99px; font-size:.86rem; opacity:0; transition:.3s; pointer-events:none; z-index:100; }
+    .toast.show { opacity:1; }
+    .badge { font-size:.7rem; font-weight:800; padding:2px 10px; border-radius:99px; }
+    .b-acc { background:#cce5ff; color:#004085; } .b-done { background:var(--g3); color:var(--g); }
+    a.link { color:var(--g); font-weight:700; font-size:.85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">♻️ Ruta Circular · Reciclador</div>
+    <a href="index.html">← Volver al sitio</a>
+  </header>
+  <div class="alert" id="alert"></div>
+  <div class="toast" id="toast"></div>
+
+  <!-- Acceso -->
+  <main class="wrap" id="vLogin" style="display:none">
+    <div class="card center">
+      <div style="font-size:2.4rem">🚚</div>
+      <h1>Panel del reciclador</h1>
+      <p class="sub">Inicia sesión para recibir solicitudes cerca de ti</p>
+      <button class="btn" style="width:100%;margin-bottom:12px" onclick="google()">Continuar con Google</button>
+      <input type="email" id="em" placeholder="Correo electrónico" autocomplete="email" maxlength="254">
+      <input type="password" id="pw" placeholder="Contraseña" autocomplete="current-password" maxlength="72">
+      <button class="btn out" style="width:100%" onclick="emailLogin()">Iniciar sesión</button>
+    </div>
+  </main>
+
+  <!-- Sin permiso -->
+  <main class="wrap" id="vDenied" style="display:none">
+    <div class="card center">
+      <div style="font-size:2.4rem">🔒</div>
+      <h1>Esta cuenta no es de reciclador</h1>
+      <p class="sub">El equipo de Ruta Circular debe habilitar tu cuenta como reciclador. Escríbenos con el correo que usaste para registrarte.</p>
+      <button class="btn out" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </main>
+
+  <!-- Panel -->
+  <main class="wrap" id="vApp" style="display:none">
+    <h1>Hola, <span id="who"></span> 👋</h1>
+    <p class="sub">Recibe solicitudes de recolección como en una app de movilidad</p>
+
+    <div class="status-row">
+      <div class="dot" id="dot"></div>
+      <div><b id="onTxt">Desconectado</b><div style="font-size:.76rem;color:var(--muted)" id="onSub">Actívate para recibir avisos</div></div>
+      <div class="sw" id="sw" role="switch" aria-checked="false" tabindex="0" onclick="toggleOnline()"></div>
+    </div>
+
+    <div class="tabs">
+      <button id="tOpen" class="on" onclick="tab('open')">Solicitudes (<span id="cOpen">0</span>)</button>
+      <button id="tMine" onclick="tab('mine')">Mis recolecciones (<span id="cMine">0</span>)</button>
+    </div>
+
+    <div id="listOpen"></div>
+    <div id="listMine" style="display:none"></div>
+    <p style="font-size:.72rem;color:var(--muted);margin-top:14px">Por privacidad, antes de aceptar solo ves una zona aproximada (≈1 km). La dirección exacta se muestra al aceptar. Mapa © colaboradores de OpenStreetMap.</p>
+  </main>
+
+  <script>
+    var SUPABASE_URL = 'https://angjuuhymirjmmtzxzdz.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFuZ2p1dWh5bWlyam1tdHp4emR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQyNzAxMDEsImV4cCI6MjEwOTg0NjEwMX0.xlk9y0-oGhLMrHGYBO4NPBdgzr3PYXb0lfBJKDMZBB0';
+    var sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+    var me = null, online = false, timer = null, seen = {}, firstLoad = true, myLL = null, busy = {};
+    var audioCtx = null;
+
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+    function $(id) { return document.getElementById(id); }
+    function show(v) { ['vLogin','vDenied','vApp'].forEach(function (x) { $(x).style.display = x === v ? 'block' : 'none'; }); }
+    function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('show'); setTimeout(function () { t.classList.remove('show'); }, 2800); }
+
+    /* ---------- sesión y rol ---------- */
+    async function init() {
+      if (!sb) { show('vLogin'); return toast('No se pudo cargar el servicio'); }
+      sb.auth.onAuthStateChange(function (ev, session) { setTimeout(function () { onSession(session); }, 0); });
+      var r = await sb.auth.getSession();
+      onSession(r.data.session);
+    }
+    async function onSession(session) {
+      if (!session) { me = null; stopPolling(); show('vLogin'); return; }
+      if (me && me.id === session.user.id) return;
+      me = { id: session.user.id, name: String((session.user.user_metadata || {}).full_name || (session.user.email || 'Reciclador').split('@')[0]).split(' ')[0] };
+      var r = await sb.rpc('is_collector');
+      if (r.error || r.data !== true) { show('vDenied'); return; }
+      $('who').textContent = me.name;
+      show('vApp');
+      await loadMine();
+      await loadOpen();
+    }
+    async function google() { await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); }
+    async function emailLogin() {
+      var r = await sb.auth.signInWithPassword({ email: $('em').value.trim().toLowerCase(), password: $('pw').value });
+      if (r.error) toast('Correo o contraseña incorrectos');
+      $('pw').value = '';
+    }
+    async function logout() { stopPolling(); await sb.auth.signOut(); me = null; online = false; show('vLogin'); }
+
+    /* ---------- conectar / desconectar ---------- */
+    function toggleOnline() {
+      online = !online;
+      $('sw').classList.toggle('on', online); $('sw').setAttribute('aria-checked', online);
+      $('dot').classList.toggle('on', online);
+      $('onTxt').textContent = online ? 'Conectado' : 'Desconectado';
+      $('onSub').textContent = online ? 'Buscando solicitudes cada 7 segundos…' : 'Actívate para recibir avisos';
+      if (online) {
+        try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+        if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+        if (navigator.geolocation) navigator.geolocation.getCurrentPosition(function (p) { myLL = [p.coords.latitude, p.coords.longitude]; loadOpen(true); }, function () {}, { timeout: 10000, maximumAge: 120000 });
+        startPolling();
+      } else stopPolling();
+    }
+    function startPolling() { stopPolling(); timer = setInterval(function () { if (!document.hidden) loadOpen(); }, 7000); }
+    function stopPolling() { if (timer) clearInterval(timer); timer = null; }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && online && me) loadOpen(); });
+
+    /* ---------- aviso tipo "nuevo pedido" ---------- */
+    function beep() {
+      try {
+        if (!audioCtx) return;
+        [0, .22].forEach(function (d, i) {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.frequency.value = i ? 1046 : 784; o.connect(g); g.connect(audioCtx.destination);
+          g.gain.setValueAtTime(.0001, audioCtx.currentTime + d);
+          g.gain.exponentialRampToValueAtTime(.25, audioCtx.currentTime + d + .02);
+          g.gain.exponentialRampToValueAtTime(.0001, audioCtx.currentTime + d + .2);
+          o.start(audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d + .22);
+        });
+      } catch (e) {}
+    }
+    function notifyNew(n) {
+      var txt = n === 1 ? '🔔 ¡Nueva solicitud de recolección cerca!' : '🔔 ¡' + n + ' solicitudes nuevas!';
+      var a = $('alert'); a.textContent = txt; a.classList.add('show');
+      setTimeout(function () { a.classList.remove('show'); }, 5000);
+      beep();
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+        try { new Notification('Ruta Circular', { body: txt.replace('🔔 ', '') }); } catch (e) {}
+      }
+    }
+
+    /* ---------- solicitudes ---------- */
+    function dist(a, b, c, d) {
+      var r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+      return 12742 * Math.asin(Math.sqrt(x));
+    }
+    var maps = [];
+    async function loadOpen(silent) {
+      if (!me) return;
+      var r = await sb.rpc('collector_open_pickups');
+      if (r.error) { if (!silent) toast('No se pudieron cargar las solicitudes'); return; }
+      var rows = r.data || [], fresh = 0;
+      rows.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = true; if (!firstLoad) fresh++; p._new = !firstLoad; } });
+      firstLoad = false;
+      if (fresh && online) notifyNew(fresh);
+      $('cOpen').textContent = rows.length;
+      renderOpen(rows);
+    }
+    function renderOpen(rows) {
+      maps.forEach(function (m) { m.remove(); }); maps = [];
+      var el = $('listOpen');
+      if (!rows.length) { el.innerHTML = '<div class="card center" style="color:var(--muted)">No hay solicitudes por ahora.<br>' + (online ? 'Te avisaremos apenas llegue una 🔔' : 'Conéctate para recibir avisos.') + '</div>'; return; }
+      el.innerHTML = rows.map(function (p) {
+        var d = (myLL && p.lat_approx != null) ? ' · ' + dist(myLL[0], myLL[1], p.lat_approx, p.lng_approx).toFixed(1) + ' km de ti' : '';
+        return '<div class="card req ' + (p.is_priority ? 'prio ' : '') + (p._new ? 'new' : '') + '" data-id="' + esc(p.id) + '">' +
+          '<div class="top"><div><div class="t">' + esc((p.materials || []).join(', ')) + ' · ' + Number(p.kg) + ' kg ' + (p.is_priority ? '<span class="tag">⭐ PRIORIDAD</span>' : '') + '</div>' +
+          '<div class="m">📅 ' + esc(p.fecha) + ' · 🕐 ' + esc(p.hora) + d + '</div><div class="m">Código ' + esc(p.code) + '</div></div><div class="pts">+' + Number(p.pts) + ' pts</div></div>' +
+          (p.lat_approx != null ? '<div class="mini" id="m-' + esc(p.id) + '"></div>' : '') +
+          '<div class="acts"><button class="btn red" onclick="rej(\'' + esc(p.id) + '\')">Rechazar</button><button class="btn" onclick="acc(\'' + esc(p.id) + '\')">✓ Aceptar</button></div></div>';
+      }).join('');
+      if (window.L) rows.forEach(function (p) {
+        if (p.lat_approx == null || !$('m-' + p.id)) return;
+        var m = L.map('m-' + p.id, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false }).setView([p.lat_approx, p.lng_approx], 14);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(m);
+        L.circle([p.lat_approx, p.lng_approx], { radius: 500, color: '#1F6B3A', fillOpacity: .2 }).addTo(m);
+        maps.push(m);
+      });
+    }
+    async function acc(id) {
+      if (busy[id]) return; busy[id] = true;
+      var r = await sb.rpc('accept_pickup', { p_id: id });
+      busy[id] = false;
+      if (r.error) { toast(/ya tom/i.test(r.error.message) ? 'Otro reciclador ya la tomó' : 'No se pudo aceptar'); return loadOpen(true); }
+      toast('✅ Solicitud aceptada');
+      await loadMine(); await loadOpen(true); tab('mine');
+    }
+    async function rej(id) {
+      if (busy[id]) return; busy[id] = true;
+      var r = await sb.rpc('reject_pickup', { p_id: id });
+      busy[id] = false;
+      if (r.error) return toast('No se pudo rechazar');
+      loadOpen(true);
+    }
+
+    /* ---------- mis recolecciones ---------- */
+    async function loadMine() {
+      var r = await sb.rpc('collector_my_pickups');
+      if (r.error) return toast('No se pudieron cargar tus recolecciones');
+      var rows = r.data || [];
+      $('cMine').textContent = rows.filter(function (x) { return x.status === 'Aceptada'; }).length;
+      $('listMine').innerHTML = rows.length ? rows.map(function (p) {
+        var nav = (p.lat != null) ? '<a class="link" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=' + Number(p.lat).toFixed(6) + ',' + Number(p.lng).toFixed(6) + '">🧭 Cómo llegar</a>' : '';
+        return '<div class="card"><div class="top" style="display:flex;justify-content:space-between;gap:8px"><div class="t" style="font-weight:800">' + esc((p.materials || []).join(', ')) + ' · ' + Number(p.kg) + ' kg</div>' +
+          '<span class="badge ' + (p.status === 'Completada' ? 'b-done' : 'b-acc') + '">' + esc(p.status) + '</span></div>' +
+          '<div class="m" style="font-size:.85rem;margin-top:6px">📍 ' + esc(p.direccion) + '</div><div class="m" style="font-size:.8rem;color:var(--muted)">📅 ' + esc(p.fecha) + ' · 🕐 ' + esc(p.hora) + ' · ' + esc(p.code) + '</div>' +
+          '<div class="acts" style="align-items:center">' + nav + (p.status === 'Aceptada' ? '<button class="btn" onclick="done(\'' + esc(p.id) + '\')">Marcar completada</button>' : '') + '</div></div>';
+      }).join('') : '<div class="card center" style="color:var(--muted)">Aún no has aceptado recolecciones.</div>';
+    }
+    async function done(id) {
+      var r = await sb.rpc('complete_pickup', { p_id: id });
+      if (r.error) return toast('No se pudo completar');
+      toast('🎉 ¡Recolección completada!'); loadMine();
+    }
+    function tab(t) {
+      $('tOpen').classList.toggle('on', t === 'open'); $('tMine').classList.toggle('on', t === 'mine');
+      $('listOpen').style.display = t === 'open' ? 'block' : 'none';
+      $('listMine').style.display = t === 'mine' ? 'block' : 'none';
+      if (t === 'mine') loadMine();
+    }
+    init();
+  </script>
+</body>
+</html>
