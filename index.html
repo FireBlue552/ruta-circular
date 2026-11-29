@@ -3,12 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://ui-avatars.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://ui-avatars.com https://*.googleusercontent.com https://tile.openstreetmap.org; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://overpass-api.de https://overpass.kumi.systems https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Ruta Circular</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- TODO SRI: genera el hash de cada script en https://www.srihash.org y agrégalo como integrity="sha384-..." crossorigin="anonymous" -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
@@ -401,6 +403,47 @@
     /* fix: el aviso oculto ya no bloquea clics en la parte baja de la pantalla */
     .privacy-overlay:not(.open), .privacy-overlay:not(.open) .privacy-box { pointer-events: none; visibility: hidden; }
 
+      /* ===== NUEVAS FUNCIONES: mapa, noticias, premium ===== */
+    .map-box { height: 340px; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 14px; z-index: 1; }
+    .map-box.small { height: 240px; }
+    .pin { width: 30px; height: 30px; border-radius: 50%; background: var(--g); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+    .pin.me { background: #2563eb; }
+    .row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .row-btns .btn-outline, .row-btns .btn-primary { padding: 9px 14px; font-size: .82rem; }
+    .pt-item { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; display: flex; gap: 10px; align-items: center; }
+    .pt-item .info { flex: 1; min-width: 0; }
+    .pt-item .t { font-weight: 700; font-size: .9rem; }
+    .pt-item .m { font-size: .76rem; color: var(--muted); }
+    .pt-item a { color: var(--g); font-weight: 700; font-size: .8rem; white-space: nowrap; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .chip { background: #fff; border: 1px solid var(--border); color: var(--muted); padding: 6px 14px; border-radius: 99px; font-size: .8rem; font-weight: 600; }
+    .chip.on { background: var(--g); color: #fff; border-color: var(--g); }
+    .news { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
+    .news .tag { display: inline-block; font-size: .7rem; font-weight: 700; background: var(--g3); color: var(--g); padding: 3px 10px; border-radius: 99px; margin-bottom: 8px; }
+    .news h3 { font-size: 1rem; margin-bottom: 6px; line-height: 1.3; }
+    .news p { font-size: .85rem; color: var(--text); margin-bottom: 8px; }
+    .news .src { font-size: .75rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .news .src a { color: var(--g); font-weight: 700; }
+    .plan-toggle { display: flex; background: var(--g3); border-radius: 99px; padding: 4px; margin: 14px 0; }
+    .plan-toggle button { flex: 1; padding: 10px; border-radius: 99px; background: none; font-weight: 700; font-size: .85rem; color: var(--g); }
+    .plan-toggle button.on { background: var(--g); color: #fff; }
+    .plan-card { background: linear-gradient(135deg, #1F6B3A, #4EA264); color: #fff; border-radius: 22px; padding: 22px; margin-bottom: 14px; }
+    .plan-card .price { font-family: 'Poppins', sans-serif; font-size: 2.2rem; font-weight: 800; }
+    .plan-card .per { opacity: .85; font-size: .9rem; }
+    .plan-card .save { display: inline-block; background: #ffd54a; color: #4a3b00; font-size: .72rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; margin-left: 6px; }
+    .perk { display: flex; gap: 10px; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; font-size: .86rem; }
+    .perk b { display: block; }
+    .perk .soon { font-size: .68rem; background: #eee; color: #666; border-radius: 99px; padding: 1px 8px; margin-left: 6px; font-weight: 700; }
+    .prem-badge { display: inline-block; background: linear-gradient(90deg,#f5b700,#ffd54a); color: #4a3b00; font-size: .7rem; font-weight: 800; padding: 2px 10px; border-radius: 99px; vertical-align: middle; margin-left: 6px; }
+    .prem-cta { background: linear-gradient(135deg,#fff8dc,#fff); border: 1px solid #f3dd8a; border-radius: 18px; padding: 14px 16px; margin-bottom: 14px; display: flex; gap: 12px; align-items: center; }
+    .prem-cta .t { font-weight: 700; font-size: .92rem; }
+    .prem-cta .m { font-size: .78rem; color: var(--muted); }
+    .demo-note { background: #fff3cd; color: #6b5200; border-radius: 12px; padding: 10px 12px; font-size: .78rem; margin: 10px 0; }
+    .cert { border: 3px double #c9a227; border-radius: 16px; padding: 22px; text-align: center; background: #fffdf4; margin-bottom: 14px; }
+    .cert h3 { color: #8a6d00; }
+    .bn-item { padding: 4px 6px; flex: 1; }
+    .bn-item .ico { font-size: 1.2rem; }
+    .leaflet-container { font-family: 'Montserrat', sans-serif; }
   </style>
 </head>
 <body>
@@ -428,7 +471,9 @@
       <p>Conectamos hogares, restaurantes y comercios con recicladores de forma simple y confiable</p>
       <div class="hero-btns">
         <button class="btn-primary" onclick="needLogin('solicitar')">📅 Solicitar recolección</button>
-        <button class="btn-outline" onclick="needLogin('rutas')">👤 Soy reciclador</button>
+        <button class="btn-outline" onclick="location.href='recolector.html'">👤 Soy reciclador</button>
+        <button class="btn-outline" onclick="go('mapa')">🗺️ Ver mapa de puntos</button>
+        <button class="btn-outline" onclick="go('noticias')">📰 Noticias ambientales</button>
       </div>
       <div class="hero-illust">
         <div style="font-size:0.85rem;color:var(--muted);font-weight:600">🌍 Impacto de la comunidad</div>
@@ -462,7 +507,7 @@
 
   <div id="page-dashboard" class="page">
     <div class="dash">
-      <h1>Hola, <span id="dashName">Usuario</span> 👋</h1>
+      <h1>Hola, <span id="dashName">Usuario</span> 👋<span class="prem-badge" id="dashBadge" style="display:none">⭐ Premium</span></h1>
       <p class="sub">Tu resumen de impacto circular</p>
       <div class="points-card">
         <div class="label">🍃 Mis puntos</div>
@@ -470,6 +515,7 @@
         <div class="bar-bg"><div class="bar-fill" id="pointsBar" style="width:0%"></div></div>
         <div class="hint" id="pointsHint">Sigue reciclando para alcanzar tu próximo premio</div>
       </div>
+      <div class="prem-cta" id="premCta"><div style="font-size:1.6rem">⭐</div><div style="flex:1"><div class="t">Hazte Premium</div><div class="m">Puntos ×1,5 y recolección prioritaria</div></div><button class="btn-primary" style="padding:8px 14px;font-size:.8rem" onclick="go('premium')">Ver planes</button></div>
       <div class="next-card" id="nextCard">
         <div class="next-icon">🗑️</div>
         <div>
@@ -542,6 +588,16 @@
           <span>📍</span>
           <input type="text" id="inputDir" placeholder="Calle, número, barrio, ciudad">
         </div>
+      </div>
+      <div class="form-card">
+        <h3>🗺️ Marca tu ubicación</h3>
+        <p class="hint">Toca el mapa, busca tu dirección o usa tu ubicación. Los recicladores solo ven una zona aproximada hasta que uno acepta.</p>
+        <div class="row-btns">
+          <button class="btn-outline" type="button" onclick="pickMe()">📍 Usar mi ubicación</button>
+          <button class="btn-outline" type="button" onclick="pickSearch()">🔎 Buscar mi dirección</button>
+        </div>
+        <div id="mapPick" class="map-box small"></div>
+        <div class="hint" id="pickInfo" style="margin:0">Aún no has marcado tu ubicación.</div>
       </div>
       <div class="form-card">
         <h3>♻️ Tipo de material</h3>
@@ -633,62 +689,88 @@
         <div class="impact-stat"><div class="v" id="pKg">0 kg</div><div class="l">Reciclados</div></div>
       </div>
       <button class="btn-outline" style="width:100%;margin-bottom:10px" onclick="go('dashboard')">Ir a mi panel</button>
+      <button class="btn-outline" style="width:100%;margin-bottom:10px" onclick="go('historial')">📋 Mi historial</button>
+      <button class="btn-outline" style="width:100%;margin-bottom:10px" onclick="go('impacto')">🌱 Mi impacto</button>
       <button class="btn-outline" style="width:100%;color:#c0392b;border-color:#f5c6cb" onclick="logout()">Cerrar sesión</button>
     </div>
   </div>
 
-  <div id="page-rutas" class="page">
-    <div class="dash">
-      <h1>Mis rutas de hoy</h1>
-      <p class="sub">3 recolecciones programadas · 120 kg estimados</p>
-      <div id="rutasList">
-        <div class="route-card">
-          <div class="route-dot pending">📍</div>
-          <div class="route-info">
-            <div class="addr">Av. Ejemplo 123, Bogotá</div>
-            <div class="meta">📦 Papel / Cartón · 25 kg est. · 08:00 - 10:00</div>
-          </div>
-          <span class="badge badge-pending">Pendiente</span>
-        </div>
-        <div class="route-card">
-          <div class="route-dot camino">🚚</div>
-          <div class="route-info">
-            <div class="addr">Calle 45 #12-30, Chapinero</div>
-            <div class="meta">🧴 Plásticos · 20 kg est. · 10:30 - 12:30</div>
-          </div>
-          <span class="badge badge-camino">En camino</span>
-        </div>
-        <div class="route-card">
-          <div class="route-dot done">✓</div>
-          <div class="route-info">
-            <div class="addr">Cra 7 #80-20, Usaquén</div>
-            <div class="meta">🫙 Vidrio · 30 kg est. · 13:30 - 15:30</div>
-          </div>
-          <span class="badge badge-done">Completada</span>
-        </div>
-        <div class="route-card">
-          <div class="route-dot pending">📍</div>
-          <div class="route-info">
-            <div class="addr">Calle 100 #15-40, Bogotá</div>
-            <div class="meta">🥫 Metales · 45 kg est. · 16:00 - 18:00</div>
-          </div>
-          <span class="badge badge-pending">Pendiente</span>
-        </div>
+  <div id="page-mapa" class="page">
+    <div class="dash" style="max-width:720px">
+      <h1>🗺️ Puntos de reciclaje en Bogotá</h1>
+      <p class="sub" id="mapSub">Puntos reales registrados en OpenStreetMap</p>
+      <div class="row-btns">
+        <button class="btn-primary" onclick="locateMe()">📍 Usar mi ubicación</button>
+        <button class="btn-outline" onclick="reloadPoints()">🔄 Buscar aquí</button>
       </div>
-      <div class="map-placeholder">
-        🗺️ Mapa de ruta del día
-        <div style="position:absolute;font-size:0.75rem;bottom:10px;left:0;right:0;text-align:center">
-          <span style="color:#856404">● Pendiente</span> &nbsp;
-          <span style="color:#004085">● En camino</span> &nbsp;
-          <span style="color:var(--g)">● Completada</span>
-        </div>
-      </div>
-      <button class="btn-full" onclick="toast('Ruta iniciada 🚚')">➤ Iniciar ruta</button>
+      <div id="mapMain" class="map-box"></div>
+      <h3 id="ptTitle" style="margin:6px 0 10px;font-size:1rem">Más cercanos al centro de Bogotá</h3>
+      <div id="ptList"><div style="color:var(--muted);font-size:.85rem">Cargando puntos…</div></div>
+      <p style="font-size:.72rem;color:var(--muted);margin-top:10px">Datos © colaboradores de OpenStreetMap (ODbL). La ubicación que compartes se usa solo en tu navegador para calcular distancias; no se guarda.</p>
     </div>
   </div>
 
-  
-  <!-- POLÍTICA DE DATOS -->
+  <div id="page-noticias" class="page">
+    <div class="dash" style="max-width:720px">
+      <h1>📰 Muro ambiental</h1>
+      <p class="sub">Lo que está pasando con el medio ambiente · verificado el 28 de nov. de 2026</p>
+      <div class="chips" id="newsChips">
+        <button class="chip on" data-f="all" onclick="filterNews('all')">Todo</button>
+        <button class="chip" data-f="Bogotá" onclick="filterNews('Bogotá')">Bogotá</button>
+        <button class="chip" data-f="Colombia" onclick="filterNews('Colombia')">Colombia</button>
+        <button class="chip" data-f="Mundo" onclick="filterNews('Mundo')">Mundo</button>
+      </div>
+      <div id="newsList"></div>
+      <p style="font-size:.72rem;color:var(--muted)">Resúmenes redactados por el equipo a partir de las fuentes enlazadas. Las cifras pertenecen a cada medio o entidad.</p>
+    </div>
+  </div>
+
+  <div id="page-premium" class="page">
+    <div class="dash">
+      <h1>⭐ Ruta Circular Premium</h1>
+      <p class="sub">Más puntos, más prioridad, más impacto</p>
+      <div id="premActive" style="display:none">
+        <div class="cert">
+          <div style="font-size:2rem">🏅</div>
+          <h3>Certificado de impacto</h3>
+          <p style="font-size:.85rem;margin:6px 0"><b id="certName"></b> ha reciclado <b id="certKg">0 kg</b> y evitado <b id="certCo2">0 kg</b> de CO₂ con Ruta Circular.</p>
+          <p style="font-size:.75rem;color:var(--muted)" id="certExp"></p>
+        </div>
+        <button class="btn-outline" style="width:100%;margin-bottom:10px" onclick="window.print()">🖨️ Imprimir / guardar certificado</button>
+        <button class="btn-outline" style="width:100%;color:#c0392b;border-color:#f5c6cb;margin-bottom:14px" onclick="cancelPlan()">Cancelar plan</button>
+      </div>
+      <div id="premBuy">
+        <div class="plan-toggle">
+          <button id="tgM" class="on" onclick="selectPlan('monthly')">Mensual</button>
+          <button id="tgA" onclick="selectPlan('annual')">Anual</button>
+        </div>
+        <div class="plan-card">
+          <div>Plan <b id="planName">Mensual</b><span class="save" id="planSave" style="display:none">2 meses gratis</span></div>
+          <div class="price" id="planPrice">$9.900</div>
+          <div class="per" id="planPer">COP por mes</div>
+        </div>
+        <button class="btn-full" onclick="openPay()">⭐ Quiero ser Premium</button>
+        <div class="demo-note">🧪 Modo demostración: es un proyecto académico, no se pide tarjeta ni se realiza ningún cobro.</div>
+      </div>
+      <h3 style="margin:16px 0 10px">Beneficios</h3>
+      <div class="perk"><span>✨</span><div><b>Puntos ×1,5</b>Cada kilo reciclado te da 50 % más puntos.</div></div>
+      <div class="perk"><span>⚡</span><div><b>Recolección prioritaria</b>Tus solicitudes aparecen primero a los recicladores.</div></div>
+      <div class="perk"><span>🏅</span><div><b>Insignia y certificado de impacto</b>Descárgalo o imprímelo para mostrar tu aporte.</div></div>
+      <div class="perk"><span>🎁</span><div><b>Recompensas exclusivas<span class="soon">Próximamente</span></b>Alianzas con comercios aliados.</div></div>
+      <div class="perk"><span>📈</span><div><b>Reporte mensual de impacto<span class="soon">Próximamente</span></b>Resumen en tu correo.</div></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="payModal">
+    <div class="modal">
+      <button class="close-x" onclick="closePay()">×</button>
+      <h2>Confirmar plan</h2>
+      <p id="payTxt"></p>
+      <div class="demo-note">🧪 Simulación: no se cobra nada. En producción el pago se haría con una pasarela certificada (p. ej. Wompi o Stripe) y no pasaría por esta página.</div>
+      <button class="btn-primary" id="payBtn" style="width:100%;padding:13px" onclick="confirmPay()">Activar Premium (demo)</button>
+    </div>
+  </div>
+
   <div id="page-privacidad" class="page">
     <div class="privacy-page">
       <h1>Política de Tratamiento de Datos Personales</h1>
@@ -703,7 +785,8 @@
       <h2>3. Datos que recolectamos</h2>
       <ul>
         <li>Nombre y correo electrónico (inicio de sesión con Google o registro)</li>
-        <li>Dirección de recolección</li>
+        <li>Dirección y ubicación (coordenadas) de recolección</li>
+        <li>Estado de tu suscripción Premium (demostración)</li>
         <li>Historial de recolecciones, materiales y kilos reportados</li>
         <li>Puntos acumulados e impacto ambiental calculado</li>
       </ul>
@@ -732,8 +815,9 @@
   <nav class="bottom-nav" id="bottomNav">
     <button class="bn-item active" data-p="dashboard" onclick="go('dashboard')"><span class="ico">🏠</span>Inicio</button>
     <button class="bn-item" data-p="solicitar" onclick="go('solicitar')"><span class="ico">📅</span>Agenda</button>
-    <button class="bn-item" data-p="historial" onclick="go('historial')"><span class="ico">📋</span>Historial</button>
-    <button class="bn-item" data-p="impacto" onclick="go('impacto')"><span class="ico">🌱</span>Impacto</button>
+    <button class="bn-item" data-p="mapa" onclick="go('mapa')"><span class="ico">🗺️</span>Mapa</button>
+    <button class="bn-item" data-p="noticias" onclick="go('noticias')"><span class="ico">📰</span>Noticias</button>
+    <button class="bn-item" data-p="premium" onclick="go('premium')"><span class="ico">⭐</span>Premium</button>
     <button class="bn-item" data-p="perfil" onclick="go('perfil')"><span class="ico">👤</span>Perfil</button>
   </nav>
 
@@ -890,7 +974,7 @@
       document.getElementById('dashKg').textContent = d.kg;
       document.getElementById('dashCo2').textContent = d.co2;
 
-      const pending = d.history.filter(h => h.status === 'Pendiente').slice(-1)[0];
+      const pending = d.history.filter(h => h.status === 'Pendiente' || h.status === 'Aceptada').slice(-1)[0];
       const nc = document.getElementById('nextContent');
       if (pending) {
         nc.innerHTML = '<div class="next-row">📅 ' + esc(pending.fecha) + '</div><div class="next-row">🕐 ' + esc(pending.hora) + '</div><div class="next-row">📍 ' + esc(pending.dir) + '</div><div class="status-ok">✓ Confirmada · ¡Te esperamos!</div>';
@@ -1049,12 +1133,13 @@
       var dir = document.getElementById('inputDir').value.trim().replace(/\s+/g, ' ');
       if (dir.length < 5 || dir.length > 200) return alert('Escribe una dirección válida (entre 5 y 200 caracteres)');
 
+      if (!pickLL) return alert('Marca tu ubicación en el mapa para que el reciclador te encuentre');
       busy = true;
       var btn = document.querySelector('#page-solicitar .btn-full'); if (btn) btn.disabled = true;
       try {
         /* Solo se envían los datos que el usuario elige. Puntos, CO2, estado y código los fija la base de datos. */
         const r = await sb.from('pickups')
-          .insert({ materials: matsOk, kg: kg, fecha: fecha, hora: hora, direccion: dir })
+          .insert({ materials: matsOk, kg: kg, fecha: fecha, hora: hora, direccion: dir, lat: +pickLL[0].toFixed(6), lng: +pickLL[1].toFixed(6) })
           .select('code,pts').single();
         if (r.error) {
           if (/Demasiadas solicitudes/i.test(r.error.message || '')) toast('Demasiadas solicitudes seguidas. Intenta más tarde');
@@ -1217,5 +1302,224 @@
       showPrivacyIfNeeded();
     });
   </script>
+  <script>
+    /* =====================================================================
+       NUEVAS FUNCIONES: mapa de puntos, muro de noticias, premium, ubicación
+       ===================================================================== */
+    var BOGOTA = [4.7110, -74.0721];
+    var mapMain = null, mapLayer = null, mapPick = null, pickMarker = null, meMarker = null;
+    var pickLL = null, userLL = null, pointsAbort = 0;
+
+    function pin(emoji, cls) {
+      return L.divIcon({ html: '<div class="pin ' + (cls || '') + '">' + emoji + '</div>', className: '', iconSize: [30, 30], iconAnchor: [15, 15] });
+    }
+    function tiles(map) {
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© colaboradores de OpenStreetMap' }).addTo(map);
+    }
+    function distKm(a, b, c, d) {
+      var R = 6371, r = Math.PI / 180, dLa = (c - a) * r, dLo = (d - b) * r;
+      var h = Math.sin(dLa / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dLo / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+    function getPos(ok, bad) {
+      if (!navigator.geolocation) return bad('Tu navegador no permite ubicación');
+      navigator.geolocation.getCurrentPosition(function (p) { ok([p.coords.latitude, p.coords.longitude]); },
+        function () { bad('No pudimos obtener tu ubicación. Revisa el permiso del navegador'); },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    }
+
+    /* ---------- Mapa de puntos de reciclaje ---------- */
+    function initMainMap() {
+      if (!window.L) { document.getElementById('ptList').textContent = 'No se pudo cargar el mapa. Revisa tu conexión.'; return; }
+      if (!mapMain) {
+        mapMain = L.map('mapMain').setView(BOGOTA, 12);
+        tiles(mapMain);
+        mapLayer = L.layerGroup().addTo(mapMain);
+        loadPoints(BOGOTA);
+      }
+      setTimeout(function () { mapMain.invalidateSize(); }, 80);
+    }
+    function locateMe() {
+      if (!mapMain) return;
+      getPos(function (ll) {
+        userLL = ll;
+        if (meMarker) mapMain.removeLayer(meMarker);
+        meMarker = L.marker(ll, { icon: pin('🧍', 'me') }).addTo(mapMain).bindPopup('Estás aquí');
+        mapMain.setView(ll, 14);
+        loadPoints(ll);
+      }, toast);
+    }
+    function reloadPoints() {
+      if (!mapMain) return;
+      var c = mapMain.getCenter();
+      loadPoints([c.lat, c.lng]);
+    }
+    var MATLBL = { paper: 'Papel', glass: 'Vidrio', plastic: 'Plástico', cans: 'Latas', metal: 'Metal', cardboard: 'Cartón', clothes: 'Ropa', batteries: 'Pilas', electrical_appliances: 'Electrodomésticos', glass_bottles: 'Vidrio', plastic_bottles: 'Plástico' };
+    function matsOf(tags) {
+      var out = [];
+      Object.keys(tags || {}).forEach(function (k) {
+        if (k.indexOf('recycling:') === 0 && tags[k] === 'yes' && MATLBL[k.slice(10)] && out.indexOf(MATLBL[k.slice(10)]) === -1) out.push(MATLBL[k.slice(10)]);
+      });
+      return out;
+    }
+    async function overpass(q) {
+      var hosts = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+      for (var i = 0; i < hosts.length; i++) {
+        try {
+          var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 20000);
+          var r = await fetch(hosts[i], { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
+          clearTimeout(t);
+          if (r.ok) return await r.json();
+        } catch (e) { /* prueba el siguiente servidor */ }
+      }
+      return null;
+    }
+    async function loadPoints(center) {
+      var my = ++pointsAbort;
+      var list = document.getElementById('ptList');
+      list.innerHTML = '<div style="color:var(--muted);font-size:.85rem">Buscando puntos cercanos…</div>';
+      var q = '[out:json][timeout:20];nwr["amenity"="recycling"](around:6000,' + center[0].toFixed(5) + ',' + center[1].toFixed(5) + ');out center 120;';
+      var j = await overpass(q);
+      if (my !== pointsAbort) return;
+      if (!j) { list.innerHTML = '<div style="color:var(--muted);font-size:.85rem">No se pudo consultar el mapa ahora. Intenta de nuevo en un momento.</div>'; return; }
+      var pts = (j.elements || []).map(function (e) {
+        var la = e.lat != null ? e.lat : (e.center && e.center.lat), lo = e.lon != null ? e.lon : (e.center && e.center.lon);
+        if (la == null || lo == null) return null;
+        var t = e.tags || {};
+        return { lat: la, lng: lo, name: t.name || t.operator || 'Punto de reciclaje', mats: matsOf(t), d: distKm(center[0], center[1], la, lo) };
+      }).filter(Boolean).sort(function (a, b) { return a.d - b.d; });
+      mapLayer.clearLayers();
+      pts.forEach(function (p) {
+        L.marker([p.lat, p.lng], { icon: pin('♻️') }).addTo(mapLayer)
+          .bindPopup('<b>' + esc(p.name) + '</b><br>' + esc(p.mats.join(', ') || 'Materiales no indicados'));
+      });
+      var near = userLL && center === userLL;
+      document.getElementById('ptTitle').textContent = near ? 'Más cercanos a ti' : 'Más cercanos al punto del mapa';
+      document.getElementById('mapSub').textContent = pts.length + ' puntos encontrados en 6 km a la redonda';
+      if (!pts.length) { list.innerHTML = '<div style="color:var(--muted);font-size:.85rem">No hay puntos registrados en esta zona. Mueve el mapa y pulsa “Buscar aquí”.</div>'; return; }
+      list.innerHTML = pts.slice(0, 10).map(function (p) {
+        var href = 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat.toFixed(6) + ',' + p.lng.toFixed(6);
+        return '<div class="pt-item"><div style="font-size:1.4rem">♻️</div><div class="info"><div class="t">' + esc(p.name) + '</div><div class="m">' + p.d.toFixed(1) + ' km · ' + esc(p.mats.join(', ') || 'Materiales no indicados') + '</div></div><a href="' + href + '" target="_blank" rel="noopener noreferrer">Cómo llegar</a></div>';
+      }).join('');
+    }
+
+    /* ---------- Ubicación para la solicitud ---------- */
+    function initPickMap() {
+      if (!window.L) { setPickInfo('El mapa no pudo cargar. Revisa tu conexión.'); return; }
+      if (!mapPick) {
+        mapPick = L.map('mapPick').setView(BOGOTA, 12);
+        tiles(mapPick);
+        mapPick.on('click', function (e) { setPick([e.latlng.lat, e.latlng.lng]); });
+      }
+      setTimeout(function () { mapPick.invalidateSize(); }, 80);
+    }
+    function setPickInfo(t) { var e = document.getElementById('pickInfo'); if (e) e.textContent = t; }
+    function setPick(ll, zoom) {
+      pickLL = ll;
+      if (pickMarker) pickMarker.setLatLng(ll); else pickMarker = L.marker(ll, { icon: pin('📍') }).addTo(mapPick);
+      if (zoom) mapPick.setView(ll, zoom);
+      setPickInfo('✅ Ubicación marcada. Solo el reciclador que acepte verá tu dirección exacta.');
+    }
+    function pickMe() { getPos(function (ll) { setPick(ll, 17); }, toast); }
+    async function pickSearch() {
+      var q = document.getElementById('inputDir').value.trim();
+      if (q.length < 5) return toast('Escribe primero la dirección');
+      setPickInfo('Buscando…');
+      try {
+        var u = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=co&viewbox=-74.25,4.85,-73.99,4.45&bounded=1&q=' + encodeURIComponent(q + ', Bogotá');
+        var r = await fetch(u, { headers: { 'Accept': 'application/json' } });
+        var j = await r.json();
+        if (j && j[0]) setPick([parseFloat(j[0].lat), parseFloat(j[0].lon)], 17);
+        else setPickInfo('No encontramos esa dirección. Toca el mapa para marcarla.');
+      } catch (e) { setPickInfo('No se pudo buscar. Toca el mapa para marcar tu ubicación.'); }
+    }
+
+    /* ---------- Muro de noticias (resúmenes propios, fuentes verificadas) ---------- */
+    var NEWS = [
+      { cat: 'Bogotá', date: '19 nov. 2026', title: 'Más de 6.400 toneladas de residuos voluminosos retiradas en una semana', text: 'Entre el 9 y el 16 de noviembre, la UAESP y Aguas de Bogotá sacaron del espacio público más de 6.400 toneladas de escombros y residuos voluminosos, con operativos incluso de noche. Se necesitaron más de 740 viajes de volquetas.', src: 'Alcaldía de Bogotá', url: 'https://bogota.gov.co/mi-ciudad/habitat/2026-11/mas-de-6400-toneladas-de-residuos-voluminosos-retiradas-de-bogota' },
+      { cat: 'Bogotá', date: '17 abr. 2026', title: 'Bogotá produce unas 6.769 toneladas de basura al día', text: 'Según la UAESP, la ciudad genera cerca de 5 % más residuos que en 2025. La generación anual pasó de 2,29 millones de toneladas en 2024 a 2,42 millones en 2025: separar en casa y reciclar ayuda a que menos llegue al relleno.', src: 'El Espectador', url: 'https://www.elespectador.com/bogota/generacion-de-basura-en-bogota-crecio-55-entre-2024-y-2026-segun-reporte-de-la-uaesp/' },
+      { cat: 'Bogotá', date: 'nov. 2026', title: 'Más de 100 mil árboles plantados alrededor del relleno Doña Juana', text: 'El Distrito informa que ha plantado más de 100 mil árboles en las zonas aledañas al relleno sanitario Doña Juana para restaurar ecosistemas.', src: 'Alcaldía de Bogotá', url: 'https://bogota.gov.co/mi-ciudad/habitat/2026-11/bogota-ha-plantado-mas-de-100-mil-arboles-para-restaurar-ecosistemas' },
+      { cat: 'Colombia', date: '31 jul. 2026', title: 'Colombia perdió 119.483 hectáreas de bosque en 2025', text: 'Según el Ideam, la deforestación subió 5,2 % frente a 2024. La Amazonía concentró el 65 % de la pérdida y Caquetá fue el departamento más afectado, con 30.414 hectáreas.', src: 'El Espectador', url: 'https://www.elespectador.com/ambiente/amazonas/crecio-la-deforestacion-en-colombia-en-2025-el-pais-perdio-119000-hectareas/' },
+      { cat: 'Mundo', date: '16 nov. 2026', title: 'COP31 en Antalya: balance de la primera semana', text: 'En la primera semana de la cumbre del clima en Türkiye se anunciaron más de 26.000 millones de dólares en alianzas de inversión verde, entre ellas un acuerdo con China por 15.000 millones en energías renovables. Aun así quedaban más de 100 puntos de la agenda sin resolver cuando entraba en su fase decisiva.', src: 'Daily Sabah', url: 'https://www.dailysabah.com/turkiye/cop31s-first-week-ends-here-is-what-you-need-to-know/news/amp' }
+    ];
+    function filterNews(f) {
+      document.querySelectorAll('#newsChips .chip').forEach(function (c) { c.classList.toggle('on', c.dataset.f === f); });
+      document.getElementById('newsList').innerHTML = NEWS.filter(function (n) { return f === 'all' || n.cat === f; }).map(function (n) {
+        return '<div class="news"><span class="tag">' + esc(n.cat) + '</span><h3>' + esc(n.title) + '</h3><p>' + esc(n.text) + '</p><div class="src"><span>' + esc(n.src) + ' · ' + esc(n.date) + '</span><a href="' + esc(safeUrl(n.url, '#')) + '" target="_blank" rel="noopener noreferrer">Leer fuente →</a></div></div>';
+      }).join('');
+    }
+
+    /* ---------- Premium (demostración) ---------- */
+    var prem = null, planSel = 'monthly';
+    var PLANS = { monthly: { name: 'Mensual', price: '$9.900', per: 'COP por mes', txt: 'Plan mensual · $9.900 COP' }, annual: { name: 'Anual', price: '$99.000', per: 'COP por año (≈ $8.250 al mes)', txt: 'Plan anual · $99.000 COP' } };
+    function selectPlan(p) {
+      planSel = p;
+      document.getElementById('tgM').classList.toggle('on', p === 'monthly');
+      document.getElementById('tgA').classList.toggle('on', p === 'annual');
+      document.getElementById('planName').textContent = PLANS[p].name;
+      document.getElementById('planPrice').textContent = PLANS[p].price;
+      document.getElementById('planPer').textContent = PLANS[p].per;
+      document.getElementById('planSave').style.display = p === 'annual' ? 'inline-block' : 'none';
+    }
+    async function loadPremium() {
+      prem = null;
+      if (sb && user) {
+        var r = await sb.from('subscriptions').select('plan,status,expires_at').maybeSingle();
+        if (!r.error && r.data && r.data.status === 'active' && new Date(r.data.expires_at) > new Date()) prem = r.data;
+      }
+      renderPremium();
+    }
+    function renderPremium() {
+      var on = !!prem;
+      document.getElementById('premActive').style.display = on ? 'block' : 'none';
+      document.getElementById('premBuy').style.display = on ? 'none' : 'block';
+      var cta = document.getElementById('premCta'); if (cta) cta.style.display = on ? 'none' : 'flex';
+      var b = document.getElementById('dashBadge'); if (b) b.style.display = on ? 'inline-block' : 'none';
+      if (on) {
+        document.getElementById('certName').textContent = user.name;
+        document.getElementById('certKg').textContent = data.kg + ' kg';
+        document.getElementById('certCo2').textContent = data.co2 + ' kg';
+        document.getElementById('certExp').textContent = 'Premium ' + (prem.plan === 'annual' ? 'anual' : 'mensual') + ' · vigente hasta ' + new Date(prem.expires_at).toLocaleDateString('es-CO');
+      }
+    }
+    function openPay() {
+      if (!user) return openLogin();
+      document.getElementById('payTxt').textContent = PLANS[planSel].txt;
+      document.getElementById('payModal').classList.add('open');
+    }
+    function closePay() { document.getElementById('payModal').classList.remove('open'); }
+    async function confirmPay() {
+      if (!sb || !user || busy) return;
+      busy = true; var b = document.getElementById('payBtn'); b.disabled = true;
+      try {
+        var r = await sb.rpc('demo_subscribe', { p_plan: planSel });
+        if (r.error) return toast('No se pudo activar el plan');
+        closePay(); await loadPremium(); toast('⭐ ¡Ya eres Premium! (demo)');
+      } finally { busy = false; b.disabled = false; }
+    }
+    async function cancelPlan() {
+      if (!sb || !user || !confirm('¿Cancelar tu plan Premium?')) return;
+      var r = await sb.rpc('cancel_subscription');
+      if (r.error) return toast('No se pudo cancelar');
+      await loadPremium(); toast('Plan cancelado');
+    }
+
+    /* ---------- ganchos en funciones existentes ---------- */
+    (function () {
+      var _go = go;
+      go = function (page) {
+        if (page === 'premium' && !user) { openLogin(); return; }
+        if (page === 'solicitar' && !user) { openLogin(); return; }
+        _go(page);
+        if (page === 'mapa') initMainMap();
+        if (page === 'solicitar') initPickMap();
+        if (page === 'noticias') filterNews('all');
+        if (page === 'premium') { selectPlan(planSel); loadPremium(); }
+      };
+      var _refresh = refresh;
+      refresh = async function () { await _refresh(); await loadPremium(); };
+    })();
+  </script>
+
 </body>
 </html>
