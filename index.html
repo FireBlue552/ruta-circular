@@ -1040,12 +1040,19 @@
       return { id: u.id, name: name, email: email, avatar: avatarFor(name, m.avatar_url || m.picture) };
     }
 
-    function handleSession(event, session) {
+    var checkingRole = false;
+    async function handleSession(event, session) {
       if (event === 'SIGNED_OUT' || !session) {
         if (user) { user = null; data = { points: 0, kg: 0, co2: 0, history: [] }; setLoggedInUI(false); go('home'); }
         return;
       }
       if (user && user.id === session.user.id) return;          /* mismo usuario: ignorar refrescos de token */
+      if (checkingRole) return;
+      checkingRole = true;
+      try {
+        /* Los recicladores solo usan su propio panel, no la interfaz de usuario */
+        if (sb) { var c = await sb.rpc('is_collector'); if (!c.error && c.data === true) { location.replace('recolector.html'); return; } }
+      } finally { checkingRole = false; }
       var fresh = event === 'SIGNED_IN';
       user = userFromSession(session);
       setLoggedInUI(true);
