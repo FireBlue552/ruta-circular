@@ -787,6 +787,7 @@
         <li>Nombre y correo electrónico (inicio de sesión con Google o registro)</li>
         <li>Dirección y ubicación (coordenadas) de recolección</li>
         <li>Estado de tu suscripción Premium (demostración)</li>
+        <li>Recicladores: nombre, celular, vehículo, localidad y última ubicación, para asignar y avisar pedidos cercanos</li>
         <li>Historial de recolecciones, materiales y kilos reportados</li>
         <li>Puntos acumulados e impacto ambiental calculado</li>
       </ul>
@@ -1140,13 +1141,15 @@
         /* Solo se envían los datos que el usuario elige. Puntos, CO2, estado y código los fija la base de datos. */
         const r = await sb.from('pickups')
           .insert({ materials: matsOk, kg: kg, fecha: fecha, hora: hora, direccion: dir, lat: +pickLL[0].toFixed(6), lng: +pickLL[1].toFixed(6) })
-          .select('code,pts').single();
+                 .select('id,code,pts').single();
         if (r.error) {
           if (/Demasiadas solicitudes/i.test(r.error.message || '')) toast('Demasiadas solicitudes seguidas. Intenta más tarde');
           else toast('No se pudo agendar. Intenta de nuevo');
           return;
         }
         var code = r.data.code, pts = r.data.pts;
+        /* Avisa por correo a los recicladores cercanos (si falla, la solicitud igual queda creada) */
+        try { sb.functions.invoke('notify-pickup', { body: { pickup_id: r.data.id } }).catch(function () {}); } catch (e) {}
 
         document.getElementById('qrcode').innerHTML = '';
         new QRCode(document.getElementById('qrcode'), { text: code, width: 160, height: 160 });
