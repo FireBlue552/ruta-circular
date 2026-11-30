@@ -293,6 +293,8 @@
       b.disabled = false;
       if (r.error) return toast('No se pudo enviar. Revisa los datos e intenta de nuevo');
       toast('✅ Solicitud enviada');
+      /* Avisa por correo al administrador (si falla, la solicitud igual quedó guardada) */
+      try { sb.functions.invoke('notify-admin', { body: {} }).catch(function () {}); } catch (e) {}
       var p = await sb.from('collector_profiles').select('*').maybeSingle();
       profile = p.data; renderPending(); show('vPending');
     }

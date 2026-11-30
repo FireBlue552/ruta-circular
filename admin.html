@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'">
+  <title>Ruta Circular · Administrador</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <style>
+    :root { --g:#1F6B3A; --g2:#4EA264; --g3:#e8f5ec; --text:#1a2e22; --muted:#6b7c72; --border:#e5ede8; --bg:#f7faf8; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+    button { font-family:inherit; cursor:pointer; border:none; }
+    header { background:#fff; border-bottom:1px solid var(--border); padding:12px 16px; display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:20; }
+    header .logo { font-weight:800; color:var(--g); flex:1; }
+    header a, header button { color:var(--muted); font-size:.8rem; background:none; text-decoration:none; }
+    .wrap { max-width:620px; margin:0 auto; padding:16px 16px 40px; }
+    h1 { font-size:1.4rem; margin-bottom:4px; }
+    .sub { color:var(--muted); font-size:.88rem; margin-bottom:14px; }
+    .btn { background:var(--g); color:#fff; border-radius:99px; padding:11px 18px; font-weight:700; font-size:.9rem; }
+    .btn.out { background:#fff; color:var(--g); border:1.5px solid var(--g); }
+    .btn.red { background:#fff; color:#c0392b; border:1.5px solid #f5c6cb; }
+    .btn.full { width:100%; }
+    .btn:disabled { opacity:.5; }
+    .card { background:#fff; border:1px solid var(--border); border-radius:18px; padding:16px; margin-bottom:12px; box-shadow:0 4px 20px rgba(0,80,50,.06); }
+    .card.focus { box-shadow:0 0 0 3px var(--g2); }
+    .center { text-align:center; padding:32px 14px; }
+    input { width:100%; padding:12px 14px; border:1.5px solid var(--border); border-radius:12px; font-size:.95rem; font-family:inherit; margin-bottom:8px; }
+    .tabs { display:flex; background:var(--g3); border-radius:99px; padding:4px; margin-bottom:14px; }
+    .tabs button { flex:1; padding:9px 4px; border-radius:99px; background:none; font-weight:700; font-size:.8rem; color:var(--g); }
+    .tabs button.on { background:var(--g); color:#fff; }
+    .kv { display:flex; justify-content:space-between; gap:10px; font-size:.86rem; padding:6px 0; border-bottom:1px solid var(--border); }
+    .kv:last-of-type { border:none; } .kv span:first-child { color:var(--muted); flex:none; } .kv span:last-child { text-align:right; word-break:break-word; }
+    .badge { font-size:.7rem; font-weight:800; padding:2px 10px; border-radius:99px; }
+    .b-pen { background:#fff3cd; color:#856404; } .b-ok { background:var(--g3); color:var(--g); } .b-rej { background:#f8d7da; color:#842029; }
+    .top { display:flex; justify-content:space-between; gap:8px; align-items:center; margin-bottom:6px; }
+    .acts { display:flex; gap:8px; margin-top:12px; } .acts .btn { flex:1; }
+    .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1a2e22; color:#fff; padding:11px 20px; border-radius:99px; font-size:.86rem; opacity:0; transition:.3s; pointer-events:none; z-index:100; max-width:92vw; text-align:center; }
+    .toast.show { opacity:1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">🛡️ Administrador · Ruta Circular</div>
+    <button id="btnOut" style="display:none" onclick="logout()">Cerrar sesión</button>
+    <a href="index.html">← Sitio</a>
+  </header>
+  <div class="toast" id="toast"></div>
+
+  <main class="wrap" id="vLogin" style="display:none">
+    <div class="card center">
+      <div style="font-size:2.4rem">🛡️</div>
+      <h1>Panel de administrador</h1>
+      <p class="sub">Entra con tu cuenta de administrador para revisar solicitudes de recicladores.</p>
+      <button class="btn full" style="margin-bottom:12px" onclick="google()">Continuar con Google</button>
+      <input type="email" id="em" placeholder="Correo electrónico" autocomplete="email" maxlength="254">
+      <input type="password" id="pw" placeholder="Contraseña" autocomplete="current-password" maxlength="72">
+      <button class="btn out full" onclick="emailLogin()">Iniciar sesión</button>
+    </div>
+  </main>
+
+  <main class="wrap" id="vDenied" style="display:none">
+    <div class="card center">
+      <div style="font-size:2.4rem">🔒</div>
+      <h1>Acceso restringido</h1>
+      <p class="sub">Esta cuenta no es de administrador.</p>
+      <button class="btn out" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </main>
+
+  <main class="wrap" id="vApp" style="display:none">
+    <h1>Solicitudes de recicladores</h1>
+    <p class="sub">Revisa los datos y decide. La persona verá el resultado la próxima vez que entre.</p>
+    <div class="tabs">
+      <button id="tpending" class="on" onclick="tab('pending')">Pendientes (<span id="cpending">0</span>)</button>
+      <button id="tapproved" onclick="tab('approved')">Aprobados (<span id="capproved">0</span>)</button>
+      <button id="trejected" onclick="tab('rejected')">Rechazados (<span id="crejected">0</span>)</button>
+    </div>
+    <div id="list"></div>
+  </main>
+
+  <script>
+    var SUPABASE_URL = 'https://angjuuhymirjmmtzxzdz.supabase.co';
+    var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFuZ2p1dWh5bWlyam1tdHp4emR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQyNzAxMDEsImV4cCI6MjEwOTg0NjEwMX0.xlk9y0-oGhLMrHGYBO4NPBdgzr3PYXb0lfBJKDMZBB0';
+    var sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    var rows = [], cur = 'pending', deep = null, me = null, busy = {};
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+    function show(v) { ['vLogin','vDenied','vApp'].forEach(function (x) { $(x).style.display = x === v ? 'block' : 'none'; }); $('btnOut').style.display = v === 'vLogin' ? 'none' : 'inline'; }
+    function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('show'); setTimeout(function () { t.classList.remove('show'); }, 3200); }
+
+    /* Enlace del correo: ?user=UUID&accion=aprobar|rechazar */
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search), id = q.get('user');
+        if (id && /^[0-9a-f-]{36}$/i.test(id)) {
+          var a = q.get('accion');
+          deep = { id: id, accion: (a === 'aprobar' || a === 'rechazar') ? a : '' };
+          sessionStorage.setItem('rc_admin_deep', JSON.stringify(deep));
+        } else { var s = sessionStorage.getItem('rc_admin_deep'); if (s) deep = JSON.parse(s); }
+        if (location.search) history.replaceState(null, '', location.pathname);
+      } catch (e) {}
+    })();
+
+    async function google() { await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); }
+    async function emailLogin() {
+      var r = await sb.auth.signInWithPassword({ email: $('em').value.trim().toLowerCase(), password: $('pw').value });
+      if (r.error) toast('Correo o contraseña incorrectos');
+      $('pw').value = '';
+    }
+    async function logout() { await sb.auth.signOut(); me = null; show('vLogin'); }
+
+    async function init() {
+      if (!sb) { show('vLogin'); return toast('No se pudo cargar el servicio'); }
+      sb.auth.onAuthStateChange(function (ev, session) { setTimeout(function () { onSession(session); }, 0); });
+      var r = await sb.auth.getSession(); onSession(r.data.session);
+    }
+    var starting = false;
+    async function onSession(session) {
+      if (!session) { me = null; show('vLogin'); return; }
+      if ((me && me === session.user.id) || starting) return;
+      starting = true;
+      try {
+        me = session.user.id;
+        var a = await sb.rpc('is_admin');
+        if (a.error || a.data !== true) { show('vDenied'); return; }
+        show('vApp'); await load(); handleDeep();
+      } finally { starting = false; }
+    }
+
+    async function load() {
+      var r = await sb.rpc('admin_list_collectors');
+      if (r.error) return toast('No se pudo cargar la lista');
+      rows = r.data || [];
+      ['pending','approved','rejected'].forEach(function (s) { $('c' + s).textContent = rows.filter(function (x) { return x.status === s; }).length; });
+      render();
+    }
+    function tab(s) {
+      cur = s;
+      ['pending','approved','rejected'].forEach(function (x) { $('t' + x).classList.toggle('on', x === s); });
+      render();
+    }
+    function kv(k, v) { return '<div class="kv"><span>' + esc(k) + '</span><span>' + esc(v) + '</span></div>'; }
+    function render() {
+      var list = rows.filter(function (x) { return x.status === cur; });
+      var lbl = { pending: ['En revisión', 'b-pen'], approved: ['Aprobado', 'b-ok'], rejected: ['Rechazado', 'b-rej'] };
+      $('list').innerHTML = list.length ? list.map(function (p) {
+        var acts = (p.status !== 'approved' ? '<button class="btn" onclick="decide(\'' + esc(p.user_id) + '\',true)">✓ Aprobar</button>' : '') +
+                   (p.status !== 'rejected' ? '<button class="btn red" onclick="decide(\'' + esc(p.user_id) + '\',false)">Rechazar</button>' : '');
+        return '<div class="card" id="c-' + esc(p.user_id) + '"><div class="top"><b>' + esc(p.full_name) + '</b><span class="badge ' + lbl[p.status][1] + '">' + lbl[p.status][0] + '</span></div>' +
+          kv('Correo', p.email) + kv('Celular', p.phone) + kv('Vehículo', p.vehicle) + kv('Localidad', p.zone) + kv('Materiales', (p.materials || []).join(', ')) +
+          kv('Experiencia', p.experience || '—') + kv('Enviada', new Date(p.created_at).toLocaleString('es-CO')) +
+          '<div class="acts">' + acts + '</div></div>';
+      }).join('') : '<div class="card center" style="color:var(--muted)">No hay solicitudes aquí.</div>';
+    }
+    async function decide(id, ok) {
+      var p = rows.filter(function (x) { return x.user_id === id; })[0];
+      if (!p || busy[id]) return;
+      if (!confirm((ok ? '¿Aprobar' : '¿Rechazar') + ' a ' + p.full_name + '?')) return;
+      busy[id] = true;
+      var r = await sb.rpc('admin_review_collector', { p_user: id, p_approve: ok });
+      busy[id] = false;
+      if (r.error) return toast('No se pudo guardar la decisión');
+      toast(ok ? '✅ Reciclador aprobado' : 'Solicitud rechazada');
+      await load(); tab(ok ? 'approved' : 'rejected');
+    }
+    /* Botones del correo: abre la solicitud y pide confirmar */
+    function handleDeep() {
+      if (!deep) return;
+      var d = deep; deep = null; try { sessionStorage.removeItem('rc_admin_deep'); } catch (e) {}
+      var p = rows.filter(function (x) { return x.user_id === d.id; })[0];
+      if (!p) return toast('No encontramos esa solicitud');
+      tab(p.status);
+      var el = $('c-' + d.id); if (el) { el.classList.add('focus'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      if (d.accion === 'aprobar' && p.status !== 'approved') decide(d.id, true);
+      else if (d.accion === 'rechazar' && p.status !== 'rejected') decide(d.id, false);
+      else if (d.accion) toast('Esa solicitud ya estaba ' + (p.status === 'approved' ? 'aprobada' : 'rechazada'));
+    }
+    init();
+  </script>
+</body>
+</html>
