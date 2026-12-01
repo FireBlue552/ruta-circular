@@ -444,6 +444,11 @@
     .bn-item { padding: 4px 6px; flex: 1; }
     .bn-item .ico { font-size: 1.2rem; }
     .leaflet-container { font-family: 'Montserrat', sans-serif; }
+    .accept-banner { position: fixed; top: 70px; left: 50%; transform: translateX(-50%) translateY(-140px); background: #1F6B3A; color: #fff; padding: 14px 22px; border-radius: 16px; font-weight: 700; z-index: 300; transition: .4s; box-shadow: 0 8px 30px rgba(0,0,0,.3); max-width: 92vw; text-align: center; font-size: .9rem; }
+    .accept-banner.show { transform: translateX(-50%) translateY(0); }
+    .acc-card { background: #fff; border: 1px solid #b7e0c4; border-left: 5px solid var(--g2); border-radius: 18px; padding: 14px 16px; margin-bottom: 14px; }
+    .acc-card .t { font-weight: 800; font-size: .92rem; margin-bottom: 4px; }
+    .acc-card .m { font-size: .84rem; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -526,6 +531,7 @@
           </div>
         </div>
       </div>
+      <div id="acceptedInfo"></div>
       <div class="impact-card">
         <h3>🌱 Impacto ambiental</h3>
         <div class="impact-stats">
@@ -880,6 +886,7 @@
   </div>
 
   <div class="toast" id="toast"></div>
+  <div class="accept-banner" id="acceptBanner"></div>
 
   <script>
     /* ============================================================
@@ -1528,6 +1535,64 @@
       };
       var _refresh = refresh;
       refresh = async function () { await _refresh(); await loadPremium(); };
+    })();
+
+    /* ---------- avisos: un reciclador aceptó mi pedido ---------- */
+    var lastStatus = {}, collectorInfo = {}, watchTimer = null, audioCtx = null;
+    function beepUser() {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        [0, .22].forEach(function (d, i) {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.frequency.value = i ? 1046 : 784; o.connect(g); g.connect(audioCtx.destination);
+          g.gain.setValueAtTime(.0001, audioCtx.currentTime + d);
+          g.gain.exponentialRampToValueAtTime(.2, audioCtx.currentTime + d + .02);
+          g.gain.exponentialRampToValueAtTime(.0001, audioCtx.currentTime + d + .2);
+          o.start(audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d + .22);
+        });
+      } catch (e) {}
+    }
+    function showAcceptBanner(txt) {
+      var b = document.getElementById('acceptBanner'); if (!b) return;
+      b.textContent = txt; b.classList.add('show');
+      setTimeout(function () { b.classList.remove('show'); }, 7000);
+      beepUser();
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+    async function loadCollectorInfo() {
+      collectorInfo = {};
+      if (!sb || !user) return;
+      var r = await sb.rpc('my_pickup_collectors');
+      (r.data || []).forEach(function (c) { collectorInfo[c.code] = c; });
+      renderAcceptedInfo();
+    }
+    function renderAcceptedInfo() {
+      var el = document.getElementById('acceptedInfo'); if (!el) return;
+      var list = Object.keys(collectorInfo).map(function (k) { return collectorInfo[k]; }).filter(function (c) { return c.status === 'Aceptada'; });
+      el.innerHTML = list.map(function (c) {
+        return '<div class="acc-card"><div class="t">✅ ' + esc(c.collector_name) + ' aceptó tu pedido ' + esc(c.code) + '</div>' +
+          '<div class="m">🚲 ' + esc(c.vehicle) + ' · 📱 ' + esc(c.phone) + '</div></div>';
+      }).join('');
+    }
+    async function watchPickups(first) {
+      if (!sb || !user || (document.hidden && !first)) return;
+      var r = await sb.from('pickups').select('code,status');
+      if (r.error) return;
+      var changed = false;
+      (r.data || []).forEach(function (p) {
+        if (!first && lastStatus[p.code] === 'Pendiente' && p.status === 'Aceptada') { changed = true; showAcceptBanner('✅ ¡Un reciclador aceptó tu pedido ' + p.code + '!'); }
+        if (!first && lastStatus[p.code] === 'Aceptada' && p.status === 'Completada') { changed = true; showAcceptBanner('🎉 Tu recolección ' + p.code + ' fue completada'); }
+        lastStatus[p.code] = p.status;
+      });
+      if (first || changed) { await loadCollectorInfo(); if (changed) refresh(); }
+    }
+    function startWatch() { if (watchTimer) return; watchPickups(true); watchTimer = setInterval(function () { watchPickups(false); }, 10000); }
+    function stopWatch() { if (watchTimer) clearInterval(watchTimer); watchTimer = null; lastStatus = {}; collectorInfo = {}; renderAcceptedInfo(); }
+    (function () {
+      var _hs = handleSession;
+      handleSession = async function (ev, session) { await _hs(ev, session); if (user) startWatch(); else stopWatch(); };
+      var _rf = refresh;
+      refresh = async function () { await _rf(); await loadCollectorInfo(); };
     })();
   </script>
 

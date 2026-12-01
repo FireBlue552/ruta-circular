@@ -15,3 +15,8 @@ alter table public.collector_profiles add column if not exists admin_notified_at
 -- prepare_admin_notification(uuid), admin_emails(): solo service_role (Edge Function notify-admin)
 -- Para agregar otro administrador:
 --   insert into public.app_admins select id from auth.users where email = 'otro@correo.com';
+
+-- Migración 4 · Avisos de pedido aceptado (ya aplicada como "avisos_pedido_aceptado")
+--  pickups.accept_notified_at; collector_my_pickups() ahora incluye `requester` (nombre de pila);
+--  my_pickup_collectors(): el usuario ve nombre de pila, vehículo y celular de quien aceptó;
+--  prepare_accept_notification(): solo service_role (Edge Function notify-accepted).
