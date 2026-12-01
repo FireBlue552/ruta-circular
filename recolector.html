@@ -182,6 +182,7 @@
 
     var me = null, profile = null, online = false, pingTimer = null, pollTimer = null, seen = {}, firstLoad = true;
     var myLL = null, busy = {}, audioCtx = null, signup = false, loadingSession = false, maps = [], regMats = [];
+    var openRows = [];
     var deep = null;   /* { id, accion } del enlace del correo */
 
     function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -394,6 +395,7 @@
         p._d = (myLL && p.lat_approx != null) ? dist(myLL[0], myLL[1], p.lat_approx, p.lng_approx) : null;
         if (!seen[p.id]) { seen[p.id] = true; if (!firstLoad) fresh++; p._new = !firstLoad; }
       });
+      openRows = rows;
       rows.sort(function (a, b) { return (b.is_priority - a.is_priority) || ((a._d == null ? 1e9 : a._d) - (b._d == null ? 1e9 : b._d)); });
       firstLoad = false;
       if (fresh && online) notifyNew(fresh);
@@ -425,7 +427,12 @@
       var r = await sb.rpc('accept_pickup', { p_id: id });
       busy[id] = false;
       if (r.error) { toast(/ya tom/i.test(r.error.message) ? 'Otro reciclador ya tomó este pedido' : 'No se pudo aceptar'); return loadOpen(true); }
-      toast('✅ Pedido aceptado');
+      var acceptedRow = openRows.filter(function (x) { return x.id === id; })[0];
+      var a = $('alert'); a.textContent = '✅ Aceptaste el pedido ' + (acceptedRow ? acceptedRow.code : '') + '. Te enviamos los detalles por correo.';
+      a.classList.add('show'); setTimeout(function () { a.classList.remove('show'); }, 6000);
+      beep();
+      /* Correo de confirmación al reciclador y aviso al usuario (si falla, el pedido igual quedó aceptado) */
+      try { sb.functions.invoke('notify-accepted', { body: { pickup_id: id } }).catch(function () {}); } catch (e) {}
       await loadMine(); await renderProfile(); await loadOpen(true); tab('mine');
     }
     async function rej(id) {
@@ -457,7 +464,7 @@
         var nav = (p.lat != null) ? '<a class="link" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=' + Number(p.lat).toFixed(6) + ',' + Number(p.lng).toFixed(6) + '">🧭 Cómo llegar</a>' : '';
         return '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><div style="font-weight:800">' + esc((p.materials || []).join(', ')) + ' · ' + Number(p.kg) + ' kg</div>' +
           '<span class="badge ' + (p.status === 'Completada' ? 'b-done' : 'b-acc') + '">' + esc(p.status) + '</span></div>' +
-          '<div style="font-size:.85rem;margin-top:6px">📍 ' + esc(p.direccion) + '</div><div style="font-size:.8rem;color:var(--muted)">📅 ' + esc(p.fecha) + ' · 🕐 ' + esc(p.hora) + ' · ' + esc(p.code) + '</div>' +
+          (p.requester ? '<div style="font-size:.85rem;margin-top:6px">👤 Pedido de <b>' + esc(p.requester) + '</b></div>' : '') + '<div style="font-size:.85rem;margin-top:6px">📍 ' + esc(p.direccion) + '</div><div style="font-size:.8rem;color:var(--muted)">📅 ' + esc(p.fecha) + ' · 🕐 ' + esc(p.hora) + ' · ' + esc(p.code) + '</div>' +
           '<div class="acts" style="align-items:center">' + nav + (p.status === 'Aceptada' ? '<button class="btn" onclick="done(\'' + esc(p.id) + '\')">Marcar completada</button>' : '') + '</div></div>';
       }).join('') : '<div class="card center" style="color:var(--muted)">Aún no has aceptado pedidos.</div>';
     }
